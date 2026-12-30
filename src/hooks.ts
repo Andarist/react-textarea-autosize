@@ -28,12 +28,13 @@ function useListener<
   TTarget extends EventTarget,
   TType extends InferEventType<TTarget>,
 >(
-  target: TTarget,
+  getTarget: () => TTarget,
   type: TType,
   listener: (event: InferEvent<TTarget, TType>) => void,
 ) {
   const latestListener = useLatest(listener);
   React.useLayoutEffect(() => {
+    const target = getTarget();
     const handler: typeof listener = (ev) => latestListener.current(ev);
     // might happen if document.fonts is not defined, for instance
     if (!target) {
@@ -48,7 +49,14 @@ export const useFormResetListener = (
   libRef: React.MutableRefObject<HTMLTextAreaElement | null>,
   listener: (event: Event) => any,
 ) => {
-  useListener(document.body, 'reset', (ev) => {
+  const getResetTarget = () => {
+    const node = libRef.current!;
+    // Reset events bubble within a shadow root but don't cross its boundary.
+    const root = node.getRootNode?.();
+    return root && 'host' in root ? root : node.ownerDocument.body;
+  };
+
+  useListener(getResetTarget, 'reset', (ev) => {
     if (libRef.current!.form === ev.target) {
       listener(ev);
     }
@@ -56,9 +64,9 @@ export const useFormResetListener = (
 };
 
 export const useWindowResizeListener = (listener: (event: UIEvent) => any) => {
-  useListener(window, 'resize', listener);
+  useListener(() => window, 'resize', listener);
 };
 
 export const useFontsLoadedListener = (listener: (event: Event) => any) => {
-  useListener(document.fonts, 'loadingdone', listener);
+  useListener(() => document.fonts, 'loadingdone', listener);
 };
